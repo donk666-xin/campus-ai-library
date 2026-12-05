@@ -48,4 +48,4 @@ The code uses the [MIT License](LICENSE). Third-party dependencies, models, and 
 
 ## Grok integration plan
 
-Campus AI Library already supports configurable OpenAI-compatible chat providers. Grok is a next integration target, not a tested provider in this release. The first tests will use shareable sample PDFs to check streaming, cancellation, and citation accuracy through the existing provider interface. [Grok API documentation](https://docs.grok.com/developers/rest-api-reference/inference/chat-completions).
+Campus AI Library already supports configurable OpenAI-compatible chat providers. Grok is the first provider planned for integration testing. The existing OpenAI-compatible provider settings are the starting point; this release has not made a live Grok API call. The first tests will use shareable sample PDFs to check streaming, cancellation, and whether answers cite the correct pages. [Grok API documentation](https://docs.grok.com/developers/rest-api-reference/inference/chat-completions).

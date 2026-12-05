@@ -45,9 +45,9 @@ jobs:
       - run: pip install --no-deps -e apps/api
       - name: Start private S3-compatible test storage
         run: |
-          docker run -d --name campus-test-minio -p 127.0.0.1:9000:9000 -e MINIO_ROOT_USER=test-access -e MINIO_ROOT_PASSWORD=test-secret minio/minio:latest server /data
+          docker run -d --name campus-test-minio -p 127.0.0.1:9000:9000 -e MINIO_ROOT_USER=test-access -e MINIO_ROOT_PASSWORD=test-secret docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329 server /data
           for attempt in $(seq 1 60); do
-            curl --fail --silent http://localhost:9000/minio/health/live && exit 0
+            curl --fail --silent http://127.0.0.1:9000/minio/health/ready && exit 0
             sleep 1
           done
           exit 1

@@ -79,4 +79,4 @@ docker compose restart api worker
 
 ## Grok 接入计划
 
-项目已支持配置 OpenAI 兼容的聊天服务。Grok 是下一步计划，当前版本尚未实际调用；计划用可公开分享的示例 PDF 检查流式输出、取消请求和引用准确性。 [Grok API documentation](https://docs.grok.com/developers/rest-api-reference/inference/chat-completions).
+项目已支持配置 OpenAI 兼容的聊天服务。Grok 是首个计划验证的服务，可从现有 OpenAI 兼容配置接入，但当前版本尚未实际调用。首轮用可公开分享的示例 PDF 检查流式输出、取消请求，以及答案是否引用正确页码。 [Grok API documentation](https://docs.grok.com/developers/rest-api-reference/inference/chat-completions).
