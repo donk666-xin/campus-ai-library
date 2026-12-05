@@ -1,0 +1,67 @@
+# Runtime versions validated through stage 8. Update deliberately and rerun checks.
+cryptography==46.0.7
+certifi==2026.7.22
+httpcore==1.0.9
+httpx==0.28.1
+boto3==1.43.107
+botocore==1.43.107
+defusedxml==0.7.1
+jmespath==1.1.0
+Pillow==12.3.0
+pypdfium2==5.13.0
+python-dateutil==2.9.0.post0
+s3transfer==0.19.2
+six==1.17.0
+urllib3==2.8.0
+alembic==1.20.0
+annotated-doc==0.0.5
+annotated-types==0.8.0
+anyio==4.15.1
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.1.0
+cffi==2.1.1
+click==8.5.0
+colorama==0.4.6; sys_platform == 'win32'
+dnspython==2.8.0
+email-validator==2.3.0
+fastapi==0.142.1
+greenlet==3.5.6
+h11==0.16.0
+idna==3.20
+Mako==1.4.3
+MarkupSafe==3.0.3
+opentelemetry-api==1.45.0
+psycopg==3.3.6
+psycopg-binary==3.3.6
+pycparser==3.0
+pydantic==2.13.5
+pydantic-settings==2.15.0
+pydantic_core==2.46.5
+python-dotenv==1.2.3
+redis==7.4.1
+SQLAlchemy==2.0.54
+starlette==1.7.0
+typing-inspection==0.4.4
+typing_extensions==4.16.0
+tzdata==2026.4; sys_platform == 'win32'
+uvicorn==0.54.0
+
+# Local CPU embedding and pgvector
+fastembed==0.9.0
+pgvector==0.4.2
+numpy==2.5.4
+onnxruntime==1.31.0
+huggingface-hub==1.33.0
+loguru==0.7.3
+mmh3==5.3.1
+py-rust-stemmers==0.1.8
+requests==2.34.2
+tokenizers==0.23.3
+tqdm==4.70.1
+filelock==4.2.0
+fsspec==2026.9.0
+hf-xet==1.7.0
+flatbuffers==25.12.19
+protobuf==7.36.2
+charset_normalizer==3.5.2
+win32-setctime==1.2.0; sys_platform == 'win32'

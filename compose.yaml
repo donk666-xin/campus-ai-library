@@ -1,0 +1,156 @@
+name: campus-ai-library
+
+x-api-environment: &api-environment
+  ENVIRONMENT: ${ENVIRONMENT:-development}
+  PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-disabled}
+  PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-}
+  DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+  DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-5}
+  SITE_NAME: ${SITE_NAME:-Campus AI Library}
+  SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+  AI_ENCRYPTION_KEY: ${AI_ENCRYPTION_KEY:-}
+  AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-90}
+  EMBEDDING_MODEL_DIR: /models/bge-small-zh-v1.5
+  EMBEDDING_THREADS: ${EMBEDDING_THREADS:-2}
+  SEMANTIC_MIN_SCORE: ${SEMANTIC_MIN_SCORE:-0.5}
+  PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
+  SESSION_HOURS: ${SESSION_HOURS:-24}
+  AUTH_IP_LIMIT: ${AUTH_IP_LIMIT:-50}
+  AUTH_ACCOUNT_LIMIT: ${AUTH_ACCOUNT_LIMIT:-10}
+  AUTH_WINDOW_SECONDS: ${AUTH_WINDOW_SECONDS:-900}
+  REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
+  S3_ENDPOINT: ${S3_INTERNAL_ENDPOINT:-http://minio:9000}
+  S3_BUCKET: ${S3_BUCKET:-campus-library}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-campus-storage}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY}
+  UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:-104857600}
+  UPLOAD_TIMEOUT_SECONDS: ${UPLOAD_TIMEOUT_SECONDS:-900}
+  PROCESSING_TIMEOUT_SECONDS: ${PROCESSING_TIMEOUT_SECONDS:-300}
+  PROCESSING_MAX_ATTEMPTS: ${PROCESSING_MAX_ATTEMPTS:-5}
+  PARSING_MAX_PAGES: ${PARSING_MAX_PAGES:-500}
+  PARSING_MAX_CHARS: ${PARSING_MAX_CHARS:-2000000}
+  OCR_LANGUAGES: ${OCR_LANGUAGES:-chi_sim+eng}
+  OCR_TIMEOUT_SECONDS: ${OCR_TIMEOUT_SECONDS:-60}
+  WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-5}
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.2-pg18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-campus_migrate}
+      POSTGRES_DB: ${POSTGRES_DB:-campus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./infra/postgres/01-runtime-role.sh:/docker-entrypoint-initdb.d/01-runtime-role.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command: [sh, -c, 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes']
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      <<: *api-environment
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-campus_migrate}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-campus}
+    command: [alembic, upgrade, head]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  minio:
+    image: ${MINIO_IMAGE:-minio/minio:latest}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-campus-storage-owner}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+    command: [server, /data, --console-address, ":9001"]
+    volumes: [minio_data:/data]
+    restart: unless-stopped
+
+  storage-init:
+    image: ${MINIO_MC_IMAGE:-minio/mc:latest}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-campus-storage-owner}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET:-campus-library}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-campus-storage}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY}
+    volumes: [./infra/minio/init.sh:/init.sh:ro]
+    entrypoint: [/bin/sh, /init.sh]
+    depends_on: [minio]
+    restart: "no"
+
+  api:
+    volumes: [./models:/models:ro]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      <<: *api-environment
+      DATABASE_URL: postgresql+psycopg://campus_app:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-campus}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      storage-init: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/ready')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  worker:
+    volumes: [./models:/models:ro]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      <<: *api-environment
+      DATABASE_URL: postgresql+psycopg://campus_app:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-campus}
+    command: [python, -m, app.documents.worker]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      storage-init: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    mem_limit: 1200m
+    cpus: 1.0
+    pids_limit: 64
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:8000
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:

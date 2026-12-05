@@ -1,0 +1,105 @@
+name: Campus AI Library checks
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.2-pg18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: campus_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d campus_test"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://postgres:test-only-password@localhost:5432/campus_test
+      DATABASE_URL: postgresql+psycopg://postgres:test-only-password@localhost:5432/campus_test
+      TEST_REDIS_URL: redis://localhost:6379/15
+      REDIS_URL: redis://localhost:6379/15
+      SECRET_KEY: ci-test-only-secret-not-for-deployment-123456789
+      ENVIRONMENT: test
+      PGPASSWORD: test-only-password
+      TEST_S3_ENDPOINT: http://localhost:9000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m unittest discover -s scripts -p 'test_*.py'
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-chi-sim
+      - run: pip install -r apps/api/requirements-dev.lock
+      - run: pip install --no-deps -e apps/api
+      - name: Start private S3-compatible test storage
+        run: |
+          docker run -d --name campus-test-minio -p 127.0.0.1:9000:9000 -e MINIO_ROOT_USER=test-access -e MINIO_ROOT_PASSWORD=test-secret minio/minio:latest server /data
+          for attempt in $(seq 1 60); do
+            curl --fail --silent http://localhost:9000/minio/health/live && exit 0
+            sleep 1
+          done
+          exit 1
+      - run: psql -h localhost -U postgres -d campus_test -c 'CREATE ROLE campus_app;'
+      - run: python scripts/check_migrations.py
+      - run: ruff check apps/api scripts
+      - run: ruff format --check apps/api scripts
+      - run: mypy app
+        working-directory: apps/api
+      - uses: actions/cache@v4
+        with:
+          path: models/bge-small-zh-v1.5
+          key: embedding-bge-zh-46fbe35fd4374a00fee7de77dfddaeb6dd6a2c59
+        id: embedding-cache
+      - run: python scripts/prepare_embedding_model.py
+        if: steps.embedding-cache.outputs.cache-hit != 'true'
+      - run: pytest apps/api/tests -q
+        env:
+          TEST_EMBEDDING_MODEL_DIR: models/bge-small-zh-v1.5
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24", cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:reader
+      - run: npm run test:ai
+      - run: npm run test:payments
+      - run: npm run check:reader-performance
+      - run: npm run build
+
+  compose-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python scripts/setup_env.py
+      - run: docker compose config --quiet
+      - run: docker compose build
+      - run: docker compose up -d
+      - run: python scripts/check_deployment.py
+      - name: Compose failure diagnostics
+        if: failure()
+        run: docker compose logs --tail=100 api worker migrate storage-init web
+      - name: Stop disposable CI services
+        if: always()
+        run: docker compose down -v

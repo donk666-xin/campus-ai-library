@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f8faf9;
+  --foreground: #172d29;
+  --primary: #176453;
+  --primary-foreground: #ffffff;
+  --muted: #edf3f0;
+  --muted-foreground: #667b74;
+  --border: #dce5df;
+}
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--foreground); font-family: Arial, "Microsoft YaHei", sans-serif; }
+button, input, select { font: inherit; }
+::selection { background: #cee8dc; }
+.panel { border: 1px solid var(--border); background: white; border-radius: 16px; }
+.eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .16em; color: var(--primary); }
+.field-label { display: block; margin-bottom: .5rem; font-size: .875rem; font-weight: 600; }
+.page-title { font-size: clamp(1.8rem, 4vw, 2.4rem); font-weight: 600; letter-spacing: -.045em; }
+.error { border: 1px solid #fecaca; background: #fff4f4; color: #9f2525; padding: .8rem 1rem; border-radius: 8px; font-size: .875rem; }
+.success { border: 1px solid #b7dfc9; background: #effaf3; color: #176453; padding: .8rem 1rem; border-radius: 8px; font-size: .875rem; }
+.badge { display: inline-flex; align-items: center; border: 1px solid var(--border); padding: 3px 9px; border-radius: 5px; font-size: 11px; font-weight: 600; background: var(--muted); }
+select { border: 1px solid var(--border); border-radius: 8px; background: white; padding: .5rem .7rem; font-size: .875rem; }
+table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+th { text-align: left; font-weight: 500; color: var(--muted-foreground); font-size: .75rem; background: #f9fbfa; }
+th, td { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+tbody tr:last-child td { border-bottom: 0; }
+a, button, input, select { -webkit-tap-highlight-color: transparent; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
