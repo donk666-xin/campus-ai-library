@@ -18,11 +18,16 @@ class SetupEnvTests(unittest.TestCase):
             shutil.copyfile(template, root / ".env.example")
 
             first = subprocess.run(
-                [sys.executable, str(generator)], capture_output=True, text=True, check=True
+                [sys.executable, str(generator)],
+                capture_output=True,
+                text=True,
+                check=True,
             )
             config = root / ".env"
             original = config.read_text(encoding="utf-8")
-            values = dict(line.split("=", 1) for line in original.splitlines() if "=" in line)
+            values = dict(
+                line.split("=", 1) for line in original.splitlines() if "=" in line
+            )
             credentials = [
                 values[name]
                 for name in (
@@ -42,7 +47,10 @@ class SetupEnvTests(unittest.TestCase):
             self.assertEqual(values["PAYMENT_PROVIDER"], "disabled")
 
             second = subprocess.run(
-                [sys.executable, str(generator)], capture_output=True, text=True, check=False
+                [sys.executable, str(generator)],
+                capture_output=True,
+                text=True,
+                check=False,
             )
             self.assertNotEqual(second.returncode, 0)
             self.assertEqual(config.read_text(encoding="utf-8"), original)
